@@ -1,0 +1,16 @@
+
+FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+
+WORKDIR /app
+
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV HF_HOME=/app/cache/huggingface
+
+COPY requirements-trainer.txt .
+
+RUN pip install --no-cache-dir -r requirements-trainer.txt
+
+COPY . .
+
+CMD ["python", "-m", "src.worker.gpu_worker"]

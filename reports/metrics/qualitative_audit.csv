@@ -1,0 +1,6 @@
+question,answer_length,placeholder_count,placeholders,mentions_password,mentions_payment_card
+How can I track my order?,550,1,{{Website URL}},True,False
+I want to cancel my order.,575,3,"{{Online Company Portal Info}}, {{Online Order Interaction}}, {{Online Order Interaction}}",False,False
+How can I reset my password?,555,0,,True,False
+I have a problem with my payment.,629,0,,False,False
+I want to return a product.,649,0,,False,False

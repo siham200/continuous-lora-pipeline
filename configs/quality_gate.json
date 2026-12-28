@@ -1,0 +1,12 @@
+
+{
+    "max_validation_regression": 0.02,
+    "minimum_general_benchmark_coverage": 0.70,
+    "minimum_customer_support_coverage": 0.80,
+    "require_training_loss": true,
+    "require_training_completed": true,
+    "require_global_steps": true,
+    "reject_on_safety_failure": true,
+    "reject_on_general_regression": true,
+    "reject_on_customer_support_regression": true
+}

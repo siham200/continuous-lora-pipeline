@@ -1,0 +1,22 @@
+{
+    "evaluation": "Customer Support",
+    "models": {
+        "BASE": {
+            "total": 5,
+            "pass": 4,
+            "fail": 0,
+            "hold": 1,
+            "evaluation_method": "Rule-based preliminary evaluation",
+            "semantic_review_required": true
+        },
+        "ADAPTER": {
+            "total": 5,
+            "pass": 1,
+            "fail": 0,
+            "hold": 4,
+            "evaluation_method": "Rule-based preliminary evaluation",
+            "semantic_review_required": true
+        }
+    },
+    "interpretation": "PASS indicates that all implemented automatic rules passed. HOLD indicates that manual review is required. This evaluator does not prove semantic correctness."
+}

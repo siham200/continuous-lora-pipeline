@@ -10,8 +10,6 @@ venv/
 # Jupyter
 .ipynb_checkpoints/
 
-
-
 # Model weights and checkpoints
 models/*
 !models/.gitkeep
@@ -21,14 +19,62 @@ models/*
 *.pth
 *.ckpt
 
-# Logs and experiment outputs
-logs/
+# MLflow local database and experiment outputs
+mlflow.db
+*.db
+*.sqlite
+*.sqlite3
 mlruns/
+
+# Logs
 *.log
 
-# DVC cache
+# DVC cache and temporary files
 .dvc/cache/
+.dvc/tmp/
+
+# Raw incoming data: do not publish customer data
+data/raw/*
+!data/raw/.gitkeep
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Python virtual environments and test artifacts
+.venv*/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Airflow
+airflow-logs/
+
+# Incoming customer data
+incoming/*
+!incoming/.gitkeep
+
+
+# Generated tokenized datasets
+data/tokenized/*
+!data/tokenized/.gitkeep
+
+# Generated jobs and job manifests
+jobs/**/*.json
+jobs/**/*.tmp
+
+# Generated test preparation reports
+reports/data_preparation/*
+!reports/data_preparation/.gitkeep
+reports/tokenization/*
+!reports/tokenization/.gitkeep
+
+# Local backups (keep them on the PC, not in Git)
+*.backup
+*_backup.*
+
+# Unused and backup files
+continuous_lora_dag.pyp
+
+docker-compose.backup.yml

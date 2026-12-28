@@ -1,0 +1,18 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "adapter": "/content/drive/MyDrive/continuous-lora-pipeline/training/accepted_adapter",
+  "test_examples": 2688,
+  "preparation": {
+    "input_count": 2688,
+    "encoded_count": 2688,
+    "overlong_count": 0,
+    "max_observed_length": 511
+  },
+  "metrics": {
+    "validation_loss": 0.6171783812837255,
+    "perplexity": 1.8536902486939273,
+    "supervised_tokens": 342752
+  },
+  "evaluated_at_utc": "2026-11-28T12:49:24.413930+00:00",
+  "note": "Évaluation finale unique ; ne pas utiliser pour sélectionner les cycles."
+}

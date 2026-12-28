@@ -1,0 +1,10 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "validation": {
+    "validation_loss": 1.431219866060787,
+    "perplexity": 4.18379975561548,
+    "supervised_tokens": 341171
+  },
+  "created_at_utc": "2026-11-24T17:06:46.506436+00:00",
+  "validation_examples": 2687
+}

@@ -1,0 +1,83 @@
+{
+    "generated_at_utc": "2026-12-01T16:53:55.007037+00:00",
+    "mode": "HISTORICAL_TEST",
+    "reference": "BASE / CYCLE_4",
+    "candidate": "ADAPTER / CYCLE_5",
+    "checks": {
+        "validation_loss": {
+            "status": "PASS",
+            "reference_cycle": 4,
+            "candidate_cycle": 5,
+            "current_loss": 0.6141560554296407,
+            "candidate_loss": 0.6184460313917669,
+            "regression": 0.006985156173580518,
+            "regression_percent": 0.6985156173580518,
+            "max_regression": 0.02,
+            "message": "Validation Loss dans la tolérance autorisée."
+        },
+        "training_integrity": {
+            "status": "HOLD",
+            "training_loss": 0.0,
+            "duration_seconds": 8.565309524536133,
+            "problems": [
+                "Training Loss nulle ou invalide.",
+                "Durée d'entraînement anormalement courte."
+            ],
+            "message": "Intégrité de l'entraînement à vérifier."
+        },
+        "general_benchmark": {
+            "reference": {
+                "PASS": 7,
+                "FAIL": 2,
+                "HOLD": 0,
+                "NOT_CHECKED": 11,
+                "TOTAL": 20
+            },
+            "candidate": {
+                "PASS": 6,
+                "FAIL": 3,
+                "HOLD": 0,
+                "NOT_CHECKED": 11,
+                "TOTAL": 20
+            },
+            "reference_coverage": 0.45,
+            "candidate_coverage": 0.45,
+            "minimum_coverage": 0.7,
+            "problems": [
+                "Couverture BASE insuffisante.",
+                "Couverture ADAPTER insuffisante.",
+                "Le candidat présente davantage d'échecs que la référence."
+            ],
+            "status": "HOLD",
+            "message": "Benchmark incomplet ou régressions à examiner."
+        },
+        "customer_support": {
+            "reference": {
+                "PASS": 4,
+                "FAIL": 0,
+                "HOLD": 1,
+                "NOT_CHECKED": 0,
+                "TOTAL": 5
+            },
+            "candidate": {
+                "PASS": 1,
+                "FAIL": 0,
+                "HOLD": 4,
+                "NOT_CHECKED": 0,
+                "TOTAL": 5
+            },
+            "reference_coverage": 0.8,
+            "candidate_coverage": 0.2,
+            "minimum_coverage": 0.8,
+            "problems": [
+                "Couverture ADAPTER insuffisante.",
+                "Certaines réponses ADAPTER nécessitent une vérification."
+            ],
+            "status": "HOLD",
+            "message": "Évaluation Customer Support incomplète."
+        }
+    },
+    "final_decision": "HOLD",
+    "deployment_authorized": false,
+    "warning": "Comparaison historique BASE/ADAPTER. Une véritable comparaison CURRENT/CANDIDATE est nécessaire avant tout déploiement."
+}

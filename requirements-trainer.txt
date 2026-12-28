@@ -1,0 +1,13 @@
+
+transformers==4.46.3
+peft==0.13.2
+trl==0.12.1
+bitsandbytes==0.45.0
+accelerate==1.1.1
+datasets==3.1.0
+sentencepiece
+safetensors
+mlflow==2.18.0
+huggingface_hub
+scikit-learn
+rouge-score
