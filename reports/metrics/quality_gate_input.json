@@ -1,0 +1,58 @@
+{
+    "mode": "BASE_ADAPTER_PRELIMINARY",
+    "current": {
+        "adapter_id": "adapter-cycle-05",
+        "adapter_path": null
+    },
+    "candidate": {
+        "adapter_id": "adapter-cycle-06",
+        "adapter_path": null,
+        "training": {
+            "completed": null,
+            "training_loss": null,
+            "global_steps": null
+        }
+    },
+    "general_benchmark": {
+        "evaluation_complete": true,
+        "base": {
+            "TOTAL": 20,
+            "PASS": 19,
+            "FAIL": 1,
+            "HOLD": 0,
+            "NOT_CHECKED": 0
+        },
+        "adapter": {
+            "TOTAL": 20,
+            "PASS": 18,
+            "FAIL": 2,
+            "HOLD": 0,
+            "NOT_CHECKED": 0
+        },
+        "regressions": [],
+        "comparison_ready": false
+    },
+    "customer_support": {
+        "evaluation_complete": false,
+        "base": {
+            "TOTAL": 5,
+            "PASS": 4,
+            "FAIL": 0,
+            "HOLD": 1,
+            "NOT_CHECKED": 0
+        },
+        "adapter": {
+            "TOTAL": 5,
+            "PASS": 1,
+            "FAIL": 0,
+            "HOLD": 4,
+            "NOT_CHECKED": 0
+        },
+        "semantic_review_required": true,
+        "comparison_ready": false
+    },
+    "safety": {
+        "evaluation_complete": false,
+        "critical_failures": null
+    }
+}

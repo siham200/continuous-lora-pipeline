@@ -1,0 +1,29 @@
+{
+    "benchmark": "General Benchmark",
+    "expected_questions": 20,
+    "questions_found": 20,
+    "data_complete": true,
+    "missing_questions": [],
+    "duplicate_questions": [],
+    "unexpected_questions": [],
+    "models": {
+        "BASE": {
+            "total": 20,
+            "pass": 19,
+            "fail": 1,
+            "not_checked": 0,
+            "checked": 20,
+            "coverage": 1.0,
+            "accuracy_on_checked": 0.95
+        },
+        "ADAPTER": {
+            "total": 20,
+            "pass": 18,
+            "fail": 2,
+            "not_checked": 0,
+            "checked": 20,
+            "coverage": 1.0,
+            "accuracy_on_checked": 0.9
+        }
+    }
+}

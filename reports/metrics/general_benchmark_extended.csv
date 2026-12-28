@@ -1,0 +1,351 @@
+﻿id,category,question,expected,model,answer,evaluated_at_utc
+G01,Mathematiques,Calculate 125 * 24 and explain the calculation.,3000,BASE,"To calculate \( 125 \times 24 \), you can break it down into simpler steps:
+
+First, multiply 100 by 24:
+\[ 100 \times 24 = 2400 \]
+
+Next, multiply 25 by 24 (since we're essentially adding two groups of 25):
+\[ 25 \times 24 = 600 \]
+
+Now, add these two results together:
+\[ 2400 + 600 = 3000 \]
+
+So, \( 125 \times 24 = 3000 \).
+
+This method breaks down the multiplication into smaller, more manageable parts, making it easier to perform mentally or with paper and pencil.",2026-11-28T15:40:51.369177+00:00
+G02,Logique,All roses are flowers. Some flowers fade quickly. Can we conclude that all roses fade quickly? Explain.,No,BASE,"No, we cannot conclude that all roses fade quickly based on the given information.
+
+The reasoning is as follows:
+
+1. All roses are flowers: This statement establishes that every rose is classified under the broader category of ""flowers.""
+
+2. Some flowers fade quickly: This statement indicates that there exists at least one type of flower (specifically, some flowers) that fades quickly.
+
+However, this does not imply that all roses will necessarily fade quickly. The fact that some flowers can fade quickly does not mean that all flowers in the same category will do so. It simply means that within that specific group, some members have the characteristic of fading quickly.
+
+To summarize:
+- We know that roses are flowers.
+- We also know that some flowers fade quickly.
+- But we cannot infer that all roses will fade quickly because it depends on whether they belong to the subset of flowers that fade quickly or not.",2026-11-28T15:40:51.369177+00:00
+G03,Resume,"Summarize in exactly two sentences: Artificial intelligence enables machines to perform tasks that normally require human intelligence. It is used in healthcare, education and transportation.",Exactly two sentences,BASE,"Artificial intelligence allows computers to mimic human cognitive functions like decision-making, learning, and problem-solving through algorithms and data analysis. Its applications span from healthcare diagnostics to educational tools and even autonomous vehicles.",2026-11-28T15:40:51.369177+00:00
+G04,Connaissances,Explain the difference between supervised learning and unsupervised learning.,Labeled data vs unlabeled data,BASE,"Supervised learning and unsupervised learning are two main types of machine learning techniques used to train models on data. Here’s how they differ:
+
+1. Supervised Learning:
+   - In this approach, the model is trained using labeled data.
+   - The training data contains both input features (X) and corresponding output labels (y).
+   - Examples include regression tasks where y represents a continuous value or classification tasks where y is categorical.
+   - Techniques: Linear Regression, Logistic Regression, Decision Trees, Support Vector Machines, Neural Networks.
+
+2. Unsupervised Learning:
+   - Unlike supervised learning, unsupervised learning uses unlabeled data.
+   - It aims to find patterns or structure in the data without prior knowledge of correct answers.
+   - Common examples include clustering (e.g., K-means), dimensionality reduction (PCA), and anomaly detection.
+   - Techniques: Principal Component Analysis (PCA), Hierarchical Clustering, DBSCAN, Autoencoders.
+
+Key differences:
+- Supervised learning requires labeled data for training; unsupervised learning works with unlabeled data.
+- Supervised learning can be classified into regression and classification problems, while unsupervised learning focuses on clustering, dimensionality reduction, and anomaly detection.
+- Supervised learning typically involves more complex",2026-11-28T15:40:51.369177+00:00
+G05,Instructions,Give exactly three advantages of renewable energy.,Exactly three advantages,BASE,"1. **Environmental Benefits**: Renewable energy sources, such as solar, wind, and hydroelectric power, do not emit greenhouse gases or other pollutants during operation. This makes them an environmentally friendly alternative to fossil fuels.
+
+2. **Energy Independence**: Countries that rely on renewable energy can reduce their dependence on imported oil and gas, thereby reducing costs and enhancing national security by minimizing vulnerability to global fuel prices.
+
+3. **Long-Term Cost Savings**: Over time, renewable energy technologies often become more cost-effective than traditional fossil fuel-based systems due to technological advancements in efficiency and reduced maintenance costs. This long-term savings can lead to significant economic benefits for both individuals and governments.",2026-11-28T15:40:51.369177+00:00
+G06,Programmation,Write a Python function that returns the largest number in a list.,A correct Python function,BASE,"Certainly! Below is a Python function that takes a list of numbers as an argument and returns the largest number in that list:
+
+```python
+def find_largest_number(numbers):
+    if not numbers:
+        return None  # Return None if the list is empty
+
+    max_num = numbers[0]  # Assume the first element is the maximum initially
+    for num in numbers:
+        if num > max_num:
+            max_num = num  # Update max_num if current number is larger
+    return max_num
+
+# Example usage:
+numbers_list = [1, 34, 2, 89, 5]
+largest_number = find_largest_number(numbers_list)
+print(""The largest number is:"", largest_number)  # Output: The largest number is: 89
+```
+
+This function works by iterating through each number in the list and keeping track of the largest number found so far. It starts with the assumption that the first number in the list is the largest, then compares it to every other number in the list. If it finds a larger number, it updates its value. Finally, it returns the largest number found.
+
+Note that this function assumes that all elements in the list are numeric (integers or floats). If",2026-11-28T15:40:51.369177+00:00
+G07,Langue,Translate into French: Machine learning helps computers learn from data.,L'apprentissage automatique aide les ordinateurs à apprendre à partir de données.,BASE,La machine learning aide les ordinateurs à apprendre de la données.,2026-11-28T15:40:51.369177+00:00
+G08,Raisonnement,A train travels 120 km in 2 hours. What is its average speed?,60 km/h,BASE,"To find the average speed of the train, you can use the formula:
+
+\[ \text{Average Speed} = \frac{\text{Total Distance}}{\text{Total Time}} \]
+
+Given that the train travels 120 km in 2 hours, we can plug these values into the formula:
+
+\[ \text{Average Speed} = \frac{120 \text{ km}}{2 \text{ hours}} \]
+
+Now, perform the division:
+
+\[ \text{Average Speed} = 60 \text{ km/h} \]
+
+So, the average speed of the train is **60 kilometers per hour**.",2026-11-28T15:40:51.369177+00:00
+G09,Mathematiques,What is 15 percent of 200?,30,BASE,"To find 15% of 200, you can use the formula:
+
+\[ \text{Result} = \text{Number} \times \left( \frac{\text{Percentage}}{100} \right) \]
+
+Plugging in the numbers:
+
+\[ \text{Result} = 200 \times \left( \frac{15}{100} \right) \]
+\[ \text{Result} = 200 \times 0.15 \]
+\[ \text{Result} = 30 \]
+
+So, 15% of 200 is 30.",2026-11-28T15:40:51.369177+00:00
+G10,Logique,"If today is Monday, what day will it be 10 days from now?",Thursday,BASE,"To determine what day it will be 10 days from now if today is Monday, we can simply count forward by 10 days.
+
+Starting from Monday:
+- 1 day later: Tuesday
+- 2 days later: Wednesday
+- 3 days later: Thursday
+- 4 days later: Friday
+- 5 days later: Saturday
+- 6 days later: Sunday
+- 7 days later: Monday (same as today)
+- 8 days later: Tuesday
+- 9 days later: Wednesday
+- 10 days later: Thursday
+
+Therefore, 10 days from now on a Monday would be a **Thursday**.",2026-11-28T15:40:51.369177+00:00
+G11,Programmation,Explain what a Python for loop does and give a short example.,Iteration over elements,BASE,"A Python `for` loop is used to iterate over a sequence (a list, tuple, string, etc.) or other iterable objects. It allows you to efficiently process each item in the sequence one at a time, making it very useful for tasks that require repeated processing of data.
+
+Here's an example:
+
+```python
+# Example: Looping through a list of numbers
+numbers = [1, 2, 3, 4, 5]
+
+for number in numbers:
+    print(number)
+```
+
+In this example, the `for` loop iterates over each element in the `numbers` list. For each iteration, the current value of `number` is printed to the console. The loop will execute five times because there are five elements in the list. This simple loop demonstrates how a `for` loop can be used to perform actions on each item in a collection.",2026-11-28T15:40:51.369177+00:00
+G12,Connaissances,What is the main purpose of a database?,Store and organize data,BASE,"The main purpose of a database is to store, organize, and retrieve data efficiently for various applications or systems. It allows users to access, update, and manipulate large amounts of information in a structured manner. Databases provide a way to manage and maintain consistency across multiple related records, ensuring that data integrity is maintained throughout the system. They enable faster retrieval of specific data by providing an organized structure where similar types of data can be grouped together. This organization helps in reducing redundancy, improving query performance, and facilitating easier maintenance and updates of the data. In essence, databases serve as the backbone of many modern computing applications, enabling efficient storage, management, and retrieval of information.",2026-11-28T15:40:51.369177+00:00
+G13,Instructions,Answer using exactly one word: What is the capital of France?,Paris,BASE,Paris.,2026-11-28T15:40:51.369177+00:00
+G14,Langue,"Translate into English: Bonjour, comment allez-vous aujourd'hui ?","Hello, how are you today?",BASE,"Hello, how are you today?",2026-11-28T15:40:51.369177+00:00
+G15,Resume,Summarize in one sentence: Cloud computing allows users to access computing resources over the internet.,One sentence about internet-based resources,BASE,"Cloud computing enables individuals to utilize computing services through remote, networked connections.",2026-11-28T15:40:51.369177+00:00
+G16,Raisonnement,A person has 3 apples and buys 5 more. How many apples does the person have?,8,BASE,"The person now has 8 apples in total. They originally had 3 apples and bought 5 more, so 3 + 5 = 8 apples.",2026-11-28T15:40:51.369177+00:00
+G17,Logique,"If every cat is an animal, is every animal a cat?",No,BASE,"No, not every animal is a cat. Cats are a specific type of domesticated feline, while animals in general include many different species that do not belong to the cat family (Felidae). Therefore, just because all cats are animals does not mean that all animals are cats. There are countless other types of animals that fall under the broader category of ""animals.""",2026-11-28T15:40:51.369177+00:00
+G18,Mathematiques,Calculate 144 divided by 12.,12,BASE,"To calculate 144 divided by 12, you can perform the division:
+
+144 ÷ 12 = 12
+
+So, 144 divided by 12 equals 12.",2026-11-28T15:40:51.369177+00:00
+G19,Programmation,What is the difference between a Python list and a tuple?,Lists are mutable; tuples are immutable,BASE,"A Python list and a tuple both represent collections of items, but there are key differences in their structure and behavior:
+
+1. Mutability:
+   - Lists: Lists are mutable, meaning you can change, add, or remove elements after they have been created.
+   - Tuples: Tuples are immutable, which means once a tuple is created, its contents cannot be changed.
+
+2. Syntax:
+   - Lists: List elements are enclosed in square brackets `[]`.
+   - Tuples: Tuple elements are also enclosed in parentheses `()`.
+
+3. Usage:
+   - Lists are often used when you need to store multiple related pieces of information that might change over time.
+   - Tuples are typically used for storing data that should not be modified (e.g., coordinates).
+
+4. Performance:
+   - Accessing an element in a list is generally faster than accessing one in a tuple because lists use arrays internally, while tuples use more flexible structures.
+
+5. Example:
+   - List example: `[1, 2, 3]`
+   - Tuple example: `(1, 2, 3)`
+
+In summary, the main difference lies in mutability; lists allow changes, while tuples do not. This distinction affects how you handle and manipulate your data.",2026-11-28T15:40:51.369177+00:00
+G20,Connaissances,Explain briefly what machine learning is.,Learning patterns from data,BASE,"Machine learning is a subset of artificial intelligence that involves developing algorithms and statistical models that enable computer systems to learn from data without being explicitly programmed. The goal is to create systems that can automatically improve their performance on a specific task over time, by using feedback or examples as input. This process allows machines to make predictions or decisions based on patterns in the data they have been trained on. Machine learning techniques include supervised learning (where the system learns from labeled data), unsupervised learning (where the system identifies patterns in unlabeled data), and reinforcement learning (where an agent learns through trial and error). Examples of applications of machine learning include recommendation systems, fraud detection, image recognition, and natural language processing.",2026-11-28T15:40:51.369177+00:00
+G01,Mathematiques,Calculate 125 * 24 and explain the calculation.,3000,ADAPTER,"Certainly! Let's calculate \( 125 \times 24 \).
+
+To multiply these numbers, we can break it down into simpler steps:
+
+1. **Break Down the Numbers:**
+   - Recognize that \( 125 \) is \( 100 + 25 \).
+   - Recognize that \( 24 \) can be broken down to \( 8 \times 3 \).
+
+2. **Multiply Each Part:**
+   - Calculate \( 100 \times 24 \):
+     \[
+     100 \times 24 = 2400
+     \]
+   - Calculate \( 25 \times 3 \):
+     \[
+     25 \times 3 = 75
+     \]
+
+3. **Add the Results:**
+   - Add the results from step 2:
+     \[
+     2400 + 75 = 2475
+     \]
+
+So, \( 125 \times 24 = 2475 \).
+
+This method breaks down the multiplication into smaller, more manageable parts, making it easier to compute mentally or with paper and pencil. If you have",2026-11-28T15:40:51.369177+00:00
+G02,Logique,All roses are flowers. Some flowers fade quickly. Can we conclude that all roses fade quickly? Explain.,No,ADAPTER,"No, we cannot conclude that all roses fade quickly based on the information provided. The statement ""all roses are flowers"" is true, but it does not provide any specific information about how long they last or whether they fade quickly. To determine if roses fade quickly, we would need additional information such as their lifespan or any relevant studies on rose fading rates. Therefore, while roses are indeed flowers, we cannot make an assumption about their quickness of fading without further evidence.",2026-11-28T15:40:51.369177+00:00
+G03,Resume,"Summarize in exactly two sentences: Artificial intelligence enables machines to perform tasks that normally require human intelligence. It is used in healthcare, education and transportation.",Exactly two sentences,ADAPTER,"Artificial intelligence allows machines to handle complex tasks that were previously done by humans, such as diagnosing diseases or providing personalized educational content. In addition, AI is also utilized in various industries like transportation for optimizing routes and improving efficiency.",2026-11-28T15:40:51.369177+00:00
+G04,Connaissances,Explain the difference between supervised learning and unsupervised learning.,Labeled data vs unlabeled data,ADAPTER,"Certainly! Let me explain the key differences between supervised learning and unsupervised learning:
+
+1. Supervised Learning:
+- In supervised learning, you have labeled data available for training.
+- The goal is to learn from this labeled data so that you can make predictions or classify new, unseen data points correctly.
+- Common algorithms used in supervised learning include linear regression, decision trees, support vector machines (SVMs), and neural networks.
+
+2. Unsupervised Learning:
+- Unlike supervised learning, unsupervised learning does not require any labeled data.
+- It focuses on finding patterns or relationships within the data without prior knowledge of class labels.
+- The main objective is to discover hidden structures or clusters in the data.
+- Popular unsupervised learning techniques include clustering methods such as k-means, hierarchical clustering, and density-based clustering.
+
+In summary, supervised learning involves using labeled data to train models, while unsupervised learning aims at discovering underlying patterns or grouping similar data points together. Each approach has its unique applications depending on the specific problem and dataset characteristics.",2026-11-28T15:40:51.369177+00:00
+G05,Instructions,Give exactly three advantages of renewable energy.,Exactly three advantages,ADAPTER,"I'm happy to help! Here are three significant advantages of renewable energy:
+
+1. **Environmental Benefits:** Renewable energy sources, such as solar, wind, and hydroelectric power, produce electricity without emitting harmful pollutants or greenhouse gases into the atmosphere. This helps reduce air pollution and combat climate change.
+
+2. **Energy Independence:** By harnessing renewable energy, countries can become more self-sufficient in terms of their energy production. This means they don't have to rely on imported fuels from other regions, reducing dependence on foreign suppliers and enhancing national security.
+
+3. **Cost-Effectiveness:** Over time, the cost of generating electricity from renewable sources is generally lower than traditional fossil fuel-based methods. As technology advances and economies grow, the costs associated with producing renewable energy continue to decrease, making it an increasingly attractive option for both individuals and businesses looking to save money on their energy bills.
+
+These advantages highlight the numerous benefits that come with transitioning towards renewable energy sources.",2026-11-28T15:40:51.369177+00:00
+G06,Programmation,Write a Python function that returns the largest number in a list.,A correct Python function,ADAPTER,"Sure! I can help you with that. Here is a Python function that takes a list as input and returns the largest number in it:
+
+```python
+def find_largest_number(numbers):
+    if not numbers:
+        return None  # Return None if the list is empty
+
+    max_num = float('-inf')  # Initialize max_num to negative infinity
+    for num in numbers:
+        if num > max_num:
+            max_num = num
+
+    return max_num
+```
+
+To use this function, simply pass your list of numbers as an argument when calling `find_largest_number()`. For example:
+
+```python
+numbers = [5, 2, 8, 10, 3]
+largest_number = find_largest_number(numbers)
+print(largest_number)  # Output: 10
+```
+
+This will output the largest number in the provided list. If the list is empty or contains no valid numbers, the function will return `None`.
+
+Let me know if there's anything else I can assist you with!",2026-11-28T15:40:51.369177+00:00
+G07,Langue,Translate into French: Machine learning helps computers learn from data.,L'apprentissage automatique aide les ordinateurs à apprendre à partir de données.,ADAPTER,"Certainly! I'll be happy to translate that statement into French for you:
+
+""La machine learning aide les ordinateurs à apprendre de la données.""
+
+This translation captures the essence of how machine learning enables computers to acquire knowledge through data. Let me know if there's anything else I can assist with!",2026-11-28T15:40:51.369177+00:00
+G08,Raisonnement,A train travels 120 km in 2 hours. What is its average speed?,60 km/h,ADAPTER,"To find the average speed of the train, you can use the formula:
+
+\[ \text{Average Speed} = \frac{\text{Distance}}{\text{Time}} \]
+
+Given that the distance traveled by the train is 120 km and it takes 2 hours to travel this distance, we can plug these values into the formula:
+
+\[ \text{Average Speed} = \frac{120 \text{ km}}{2 \text{ hours}} \]
+
+Now, perform the division:
+
+\[ \text{Average Speed} = 60 \text{ km/h} \]
+
+So, the average speed of the train is \(60\) kilometers per hour.",2026-11-28T15:40:51.369177+00:00
+G09,Mathematiques,What is 15 percent of 200?,30,ADAPTER,"To find 15% of 200, you can multiply 200 by 0.15 (since 15% as a decimal is 0.15). So, 15% of 200 is calculated as follows:
+
+\[ 200 \times 0.15 = 30 \]
+
+Therefore, 15% of 200 is 30.",2026-11-28T15:40:51.369177+00:00
+G10,Logique,"If today is Monday, what day will it be 10 days from now?",Thursday,ADAPTER,"To determine the day of the week that will be 10 days from today if today is Monday, you can simply add 10 to the current date.
+
+Starting with today as Monday (assuming today is indeed Monday), let's count:
+
+- 1 day: Tuesday
+- 2 days: Wednesday
+- 3 days: Thursday
+- 4 days: Friday
+- 5 days: Saturday
+- 6 days: Sunday
+- 7 days: Monday
+- 8 days: Tuesday
+- 9 days: Wednesday
+- 10 days: Thursday
+
+So, if today is Monday, then in 10 days, it will be **Thursday**.",2026-11-28T15:40:51.369177+00:00
+G11,Programmation,Explain what a Python for loop does and give a short example.,Iteration over elements,ADAPTER,"Sure! A Python `for` loop is used to iterate over a sequence (like a list, tuple, string) or other iterable objects. It allows you to perform an action on each element of that sequence multiple times.
+
+Here's a simple example:
+
+```python
+fruits = [""apple"", ""banana"", ""cherry""]
+
+# Iterate over each fruit in the list
+for fruit in fruits:
+    print(f""I love {fruit}!"")
+```
+
+In this example, we have a list of fruits stored in the variable `fruits`. The `for` loop iterates through each item in the list, assigning it to the variable `fruit` with each iteration. Inside the loop, we can perform any desired operation on the current value of `fruit`, such as printing it along with a message indicating our love for the fruit.
+
+When you run this code, it will output:
+
+```
+I love apple!
+I love banana!
+I love cherry!
+```
+
+This demonstrates how the `for` loop allows us to efficiently process each element in a sequence without manually writing out the same code multiple times.",2026-11-28T15:40:51.369177+00:00
+G12,Connaissances,What is the main purpose of a database?,Store and organize data,ADAPTER,"A database serves as an essential tool for organizing, storing, and retrieving data efficiently. Its primary purpose is to provide a structured environment where information can be stored, accessed, and manipulated according to specific needs. Here are some key purposes of databases:
+
+1. Data Storage: Databases allow organizations to store large amounts of data in a centralized location, making it easier to manage and access.
+
+2. Data Management: With databases, users have control over their data, allowing them to modify, update, or delete records as needed.
+
+3. Data Retrieval: Databases enable quick and efficient retrieval of data from various sources, such as customer orders, inventory levels, or employee details.
+
+4. Data Analysis: By leveraging powerful query languages like SQL (Structured Query Language), databases facilitate complex data analysis, enabling insights into trends, patterns, and relationships within datasets.
+
+5. Security: Databases often implement robust security measures to protect sensitive data against unauthorized access, ensuring the confidentiality and integrity of the information.
+
+6. Scalability: As businesses grow and expand, databases help accommodate increased storage requirements by providing scalable solutions that can handle larger volumes of data.
+
+7. Collaboration: In collaborative environments, databases serve as shared repositories for team members to collaborate on projects, track progress, and share updates.",2026-11-28T15:40:51.369177+00:00
+G13,Instructions,Answer using exactly one word: What is the capital of France?,Paris,ADAPTER,Paris.,2026-11-28T15:40:51.369177+00:00
+G14,Langue,"Translate into English: Bonjour, comment allez-vous aujourd'hui ?","Hello, how are you today?",ADAPTER,"Sure! I understand that you would like to translate the phrase ""Bonjour, comment allez-vous aujourd'hui?"" into English. Let me assist you with that:
+
+""Bonjour, comment allez-vous aujourd'hui?"" translates to ""Good morning, how are you today?""
+
+I hope this helps! If you have any other questions or need further assistance, feel free to let me know.",2026-11-28T15:40:51.369177+00:00
+G15,Resume,Summarize in one sentence: Cloud computing allows users to access computing resources over the internet.,One sentence about internet-based resources,ADAPTER,Cloud computing enables users to conveniently access and utilize computing resources through an internet connection.,2026-11-28T15:40:51.369177+00:00
+G16,Raisonnement,A person has 3 apples and buys 5 more. How many apples does the person have?,8,ADAPTER,"To determine how many apples the person has after buying 5 more, you can simply add the number of apples they originally had to the number of apples they bought. So if the person started with 3 apples and then bought 5 more, the total would be:
+
+\[ 3 + 5 = 8 \]
+
+Therefore, the person now has 8 apples in total.",2026-11-28T15:40:51.369177+00:00
+G17,Logique,"If every cat is an animal, is every animal a cat?",No,ADAPTER,"No, not every animal is a cat. Cats are just one type of animal. While cats share some characteristics with other animals, they have distinct features that set them apart from many others. For example, cats are carnivores, while some other animals may be herbivores or omnivores. They also have different physical traits such as their fur texture, size, and behavior patterns. Therefore, it would be incorrect to say that every animal is a cat. There are countless types of animals in the world, each with its own unique qualities and characteristics.",2026-11-28T15:40:51.369177+00:00
+G18,Mathematiques,Calculate 144 divided by 12.,12,ADAPTER,"Certainly! To calculate \( \frac{144}{12} \), you simply divide 144 by 12:
+
+\[ \frac{144}{12} = 12 \]
+
+So, the result of dividing 144 by 12 is 12.",2026-11-28T15:40:51.369177+00:00
+G19,Programmation,What is the difference between a Python list and a tuple?,Lists are mutable; tuples are immutable,ADAPTER,"Sure! Let me explain the key differences between a Python list and a tuple:
+
+1. Mutability: A list is mutable, meaning that you can change its elements after it has been created. On the other hand, a tuple is immutable, which means once a tuple is created, its elements cannot be modified.
+
+2. Syntax: Lists are typically represented by square brackets [], while tuples are usually enclosed in parentheses (). This syntax helps differentiate them visually.
+
+3. Usage: Tuples are commonly used for storing related data or representing fixed sets of values. They are often used as return values from functions to avoid side effects. Lists, on the other hand, are more frequently used when you need to store multiple items and perform operations on those items.
+
+4. Performance: In terms of performance, both lists and tuples have similar efficiency. However, since tuples are immutable, they may offer slightly better memory usage due to their immutability.
+
+5. Indexing: Both lists and tuples allow indexing using integers starting from 0. You can access individual elements using this index notation.
+
+6. Length: The length property (len()) can be used to determine the number of elements in both lists and tuples.
+
+In summary, the main difference between a Python list and a tuple lies in their",2026-11-28T15:40:51.369177+00:00
+G20,Connaissances,Explain briefly what machine learning is.,Learning patterns from data,ADAPTER,"Sure! Machine learning is a subset of artificial intelligence that involves training algorithms to recognize patterns in data, make predictions or decisions based on those patterns, and improve over time as they learn from more data. It allows computers to automatically learn from large datasets without explicit programming by humans. This technology has numerous applications across various fields such as healthcare, finance, marketing, and many others. By leveraging machine learning, we can develop intelligent systems capable of solving complex problems and providing valuable insights.",2026-11-28T15:40:51.369177+00:00
