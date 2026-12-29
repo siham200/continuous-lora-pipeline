@@ -2,7 +2,11 @@
 import hashlib
 import json
 import logging
+import os
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import sys
@@ -48,8 +52,134 @@ INITIAL_BATCHES = [
 ]
 
 MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
+MLFLOW_EXPERIMENT_NAME = "continuous-lora-pipeline"
+MLFLOW_API_URI = os.environ.get(
+    "AIRFLOW_MLFLOW_TRACKING_URI",
+    "http://mlflow:5000",
+).rstrip("/")
+WORKER_MLFLOW_TRACKING_URI = os.environ.get(
+    "WORKER_MLFLOW_TRACKING_URI",
+    "http://localhost:5000",
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _mlflow_api_request(method, endpoint, payload=None, query=None):
+    url = MLFLOW_API_URI + endpoint
+    if query:
+        url += "?" + urllib.parse.urlencode(query)
+
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers=headers,
+        method=method,
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        body = response.read().decode("utf-8")
+        return json.loads(body) if body else {}
+
+
+def create_mlflow_run(job_id, dataset_hash, source_files):
+    """Crée ou retrouve le run MLflow associé à ce job Airflow."""
+    last_error = None
+
+    for attempt in range(6):
+        try:
+            try:
+                experiment_response = _mlflow_api_request(
+                    "GET",
+                    "/api/2.0/mlflow/experiments/get-by-name",
+                    query={"experiment_name": MLFLOW_EXPERIMENT_NAME},
+                )
+            except urllib.error.HTTPError as error:
+                if error.code != 404:
+                    raise
+                try:
+                    experiment_response = _mlflow_api_request(
+                        "POST",
+                        "/api/2.0/mlflow/experiments/create",
+                        {"name": MLFLOW_EXPERIMENT_NAME},
+                    )
+                except urllib.error.HTTPError as create_error:
+                    if create_error.code != 409:
+                        raise
+                    experiment_response = _mlflow_api_request(
+                        "GET",
+                        "/api/2.0/mlflow/experiments/get-by-name",
+                        query={"experiment_name": MLFLOW_EXPERIMENT_NAME},
+                    )
+
+            experiment = experiment_response.get("experiment", {})
+            experiment_id = str(experiment.get("experiment_id") or "")
+            if not experiment_id:
+                experiment_id = str(experiment_response.get("experiment_id") or "")
+            if not experiment_id:
+                raise RuntimeError("MLflow n'a pas retourné d'experiment_id.")
+
+            # Rend la création idempotente si Airflow relance la tâche.
+            search_response = _mlflow_api_request(
+                "POST",
+                "/api/2.0/mlflow/runs/search",
+                {
+                    "experiment_ids": [experiment_id],
+                    "filter": f"tags.job_id = '{job_id}'",
+                    "max_results": 1,
+                },
+            )
+            existing_runs = search_response.get("runs", [])
+            if existing_runs:
+                existing_id = existing_runs[0].get("info", {}).get("run_id")
+                if existing_id:
+                    logger.info("Run MLflow existant réutilisé : %s", existing_id)
+                    return existing_id
+
+            tags = [
+                {"key": "job_id", "value": str(job_id)},
+                {"key": "stage", "value": "DATA_READY"},
+                {"key": "status", "value": "WAITING_FOR_GPU"},
+                {"key": "model_name", "value": MODEL_NAME},
+                {"key": "dataset_sha256", "value": str(dataset_hash)},
+                {"key": "training_strategy", "value": "CUMULATIVE_DATASET"},
+                {"key": "source_files", "value": ", ".join(source_files)[:450]},
+            ]
+            created = _mlflow_api_request(
+                "POST",
+                "/api/2.0/mlflow/runs/create",
+                {
+                    "experiment_id": experiment_id,
+                    "start_time": int(time.time() * 1000),
+                    "run_name": f"continuous-training-{job_id}",
+                    "tags": tags,
+                },
+            )
+            run_id = created.get("run", {}).get("info", {}).get("run_id")
+            if not run_id:
+                raise RuntimeError("MLflow n'a pas retourné de run_id.")
+            logger.info("Run MLflow créé : %s", run_id)
+            return run_id
+
+        except (urllib.error.URLError, TimeoutError, RuntimeError, KeyError, ValueError) as error:
+            last_error = error
+            if attempt == 5:
+                break
+            logger.warning(
+                "MLflow indisponible ou réponse invalide (tentative %s/6) : %s",
+                attempt + 1,
+                error,
+            )
+            time.sleep(5)
+
+    raise RuntimeError(
+        f"Impossible de créer/récupérer le run MLflow pour {job_id}: {last_error}"
+    )
 
 
 # ============================================================
@@ -428,6 +558,14 @@ def create_training_job(**context):
                 "Aucun entraînement en double ne sera lancé."
             )
 
+    prepared_batches = context["ti"].xcom_pull(
+        task_ids="prepare_and_clean_data"
+    ) or []
+    source_files = [
+        str(batch.get("name") or Path(batch.get("source", "")).name)
+        for batch in prepared_batches
+    ]
+
     manifest = {
         "job_id": job_id,
         "status": "PENDING",
@@ -439,7 +577,16 @@ def create_training_job(**context):
             timezone.utc
         ).isoformat(),
         "training_strategy": "CUMULATIVE_FROM_ACCEPTED_ADAPTER",
+        "source_files": source_files,
+        "mlflow_tracking_uri": WORKER_MLFLOW_TRACKING_URI,
+        "mlflow_experiment_name": MLFLOW_EXPERIMENT_NAME,
     }
+
+    manifest["mlflow_run_id"] = create_mlflow_run(
+        job_id=job_id,
+        dataset_hash=dataset_hash,
+        source_files=source_files,
+    )
 
     save_json(
         PENDING_DIR / f"{job_id}.json",
