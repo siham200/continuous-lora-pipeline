@@ -15,6 +15,7 @@ MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
 
 DATASET_FILE = ROOT / "data" / "processed" / "cumulative" / "train_cumulative.jsonl"
 ACCEPTED_ADAPTER = ROOT / "models" / "accepted_adapter"
+REGISTRY_FILE = ROOT / "models" / "registry" / "adapter_registry.json"
 
 METRICS_DIR = ROOT / "reports" / "metrics"
 BENCHMARK_INPUT = METRICS_DIR / "benchmark_comparison.csv"
@@ -30,6 +31,49 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s",
 )
 logger = logging.getLogger("response_generator")
+
+
+def load_current_adapter():
+    """Résout l'adaptateur CURRENT depuis le Registry, source de vérité."""
+
+    if not REGISTRY_FILE.is_file():
+        raise FileNotFoundError(
+            f"Registry introuvable : {REGISTRY_FILE}"
+        )
+
+    with REGISTRY_FILE.open("r", encoding="utf-8") as file:
+        registry = json.load(file)
+
+    current_id = registry.get("current_adapter_id")
+    adapters = registry.get("adapters", {})
+    current = adapters.get(current_id, {})
+
+    if not current_id or current.get("status") != "ACCEPTED":
+        raise ValueError(
+            "Le Registry ne contient pas d'adaptateur CURRENT ACCEPTED valide."
+        )
+
+    adapter_path = Path(current.get("adapter_path", "")).resolve()
+
+    if not adapter_path.is_dir():
+        raise FileNotFoundError(
+            f"Adaptateur CURRENT introuvable : {adapter_path}"
+        )
+
+    if not (adapter_path / "adapter_config.json").is_file():
+        raise FileNotFoundError(
+            f"adapter_config.json absent : {adapter_path}"
+        )
+
+    if not (
+        (adapter_path / "adapter_model.safetensors").is_file()
+        or (adapter_path / "adapter_model.bin").is_file()
+    ):
+        raise FileNotFoundError(
+            f"Poids LoRA absents : {adapter_path}"
+        )
+
+    return adapter_path
 
 
 def load_system_prompt():
@@ -308,10 +352,7 @@ def main():
     parser.add_argument("--max-questions", type=int, default=None, help="Limiter le nombre de questions pour un test.")
     args = parser.parse_args()
 
-    if not ACCEPTED_ADAPTER.is_dir():
-        raise FileNotFoundError(
-            f"Adaptateur accepté local introuvable : {ACCEPTED_ADAPTER}"
-        )
+    current_adapter = load_current_adapter()
 
     if args.candidate_adapter:
         candidate_path = Path(args.candidate_adapter).resolve()
@@ -349,7 +390,7 @@ def main():
 
     models_to_run = [
         ("BASE", None),
-        ("CURRENT", ACCEPTED_ADAPTER),
+        ("CURRENT", current_adapter),
     ]
 
     if candidate_path is not None:
