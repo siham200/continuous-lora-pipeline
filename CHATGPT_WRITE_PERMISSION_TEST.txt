@@ -1,0 +1,1 @@
+Temporary permission test created by ChatGPT integration. This file is isolated on branch chatgpt-write-permission-test, not main.
