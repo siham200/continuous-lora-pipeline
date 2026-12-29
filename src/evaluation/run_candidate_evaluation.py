@@ -270,6 +270,14 @@ def main() -> None:
         raise ValueError("Le rapport d'entraînement n'est pas au statut TRAINED.")
     if training_report.get("job_id") != args.job_id:
         raise ValueError("Le job_id du rapport d'entraînement ne correspond pas.")
+    mlflow_run_id = str(training_report.get("mlflow_run_id") or "").strip()
+    if not mlflow_run_id:
+        raise ValueError("mlflow_run_id absent du rapport d'entraînement.")
+
+    from src.training.mlflow_tracking import (
+        finish_run,
+        log_evaluation_run,
+    )
 
     registry, current_id, current_path = load_registry_and_resolve_current()
     if candidate_path == current_path:
@@ -299,7 +307,7 @@ def main() -> None:
         version="continuous-" + args.job_id,
         adapter_path=str(candidate_path),
         storage="local",
-        mlflow_run_id=None,
+        mlflow_run_id=mlflow_run_id,
     )
 
     candidate_training = {
@@ -359,10 +367,6 @@ def main() -> None:
     from src.evaluation import quality_gate
     gate_report = quality_gate.run_quality_gate(input_path, report_path)
 
-    # Registry promotion function safely archives CURRENT only on ACCEPT
-    # and preserves it for both HOLD and REJECT.
-    registry_module.promote_candidate(args.job_id, report_path)
-
     decision = gate_report["final_decision"]
     job_status = {
         "ACCEPT": "ACCEPTED",
@@ -381,7 +385,30 @@ def main() -> None:
         "quality_gate_report": str(report_path.relative_to(ROOT)),
         "semantic_review_required": True,
     }
-    save_json(METRICS_DIR / f"{args.job_id}_pipeline_result.json", result)
+    result_path = METRICS_DIR / f"{args.job_id}_pipeline_result.json"
+    save_json(result_path, result)
+
+    # Envoyer les rapports et métriques avant toute promotion.
+    # Si le suivi MLflow échoue, le CURRENT reste donc intact.
+    log_evaluation_run(
+        job=training_report,
+        gate_input=gate_input,
+        gate_report=gate_report,
+        artifact_paths=[
+            input_path,
+            report_path,
+            result_path,
+            METRICS_DIR / "benchmark_current_candidate.csv",
+            METRICS_DIR / "qualitative_current_candidate.json",
+            METRICS_DIR / "benchmark_current_candidate_evaluation.json",
+            METRICS_DIR / "customer_support_current_candidate_evaluation.json",
+        ],
+    )
+
+    # Le Registry n'est modifié qu'après la journalisation MLflow réussie.
+    # HOLD/REJECT préservent le CURRENT ; ACCEPT archive l'ancien adapter.
+    registry_module.promote_candidate(args.job_id, report_path)
+    finish_run(training_report, status="FINISHED")
 
     logger.info(
         "Pipeline terminé : job=%s, décision=%s, déploiement autorisé=%s",
