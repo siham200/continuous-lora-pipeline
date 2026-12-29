@@ -19,6 +19,8 @@ from typing import Any
 # ============================================================
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 PENDING_DIR = ROOT / "jobs" / "pending"
 RUNNING_DIR = ROOT / "jobs" / "running"
@@ -463,6 +465,16 @@ def process_job(pending_file: Path) -> None:
 
     except Exception as error:
         logger.exception("[%s] Échec du job.", job_id)
+
+        if manifest.get("mlflow_run_id"):
+            try:
+                from src.training.mlflow_tracking import mark_run_failed
+                mark_run_failed(manifest, str(error))
+            except Exception:
+                logger.exception(
+                    "[%s] Impossible de marquer le run MLflow comme FAILED.",
+                    job_id,
+                )
 
         try:
             if running_file.exists():
