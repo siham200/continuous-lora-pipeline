@@ -78,3 +78,34 @@ GPU training: Google Colab.
 ## Project Status
 
 Currently implementing the data preparation and versioning stages.
+
+## Continuous candidate evaluation and deployment gate
+
+After the Windows GPU worker completes QLoRA training, it launches
+src/evaluation/run_candidate_evaluation.py. The evaluation stage:
+
+1. Resolves the current accepted adapter from the adapter registry.
+2. Generates BASE, CURRENT, and CANDIDATE answers against the same benchmark
+   and Customer Support questions.
+3. Compares CURRENT with CANDIDATE using the existing deterministic benchmark
+   and preliminary Customer Support evaluators.
+4. Compares validation loss and checks training integrity, general benchmark
+   regressions, Customer Support improvement, and the implemented security
+   rules.
+5. Runs the Quality Gate and updates the adapter registry.
+
+The Airflow DAG waits until training and evaluation finish, then reports
+the final gate decision.
+
+**Important safety behavior:** the current Customer Support evaluator is
+rule-based and explicitly requires semantic review. Therefore the pipeline
+sets semantic_review_required=true; the Quality Gate returns HOLD until
+a genuine semantic review is completed. A lexical overlap score is not treated
+as proof of answer correctness. The current accepted adapter remains unchanged
+for both HOLD and REJECT. Only an ACCEPT decision with deployment authorization
+can promote the candidate.
+
+The registry is the source of truth for the CURRENT adapter path. This allows
+future accepted adapters to remain under their versioned candidate folders
+without silently reverting to an older models/accepted_adapter directory.
+
