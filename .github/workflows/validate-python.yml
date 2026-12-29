@@ -1,0 +1,24 @@
+name: Validate Python syntax
+
+on:
+  push:
+    branches:
+      - feature/continuous-evaluation-quality-gate
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python source
+        run: python -m compileall -q src dags
+      - name: Validate quality gate configuration
+        run: python -c "import json; json.load(open('configs/quality_gate.json', encoding='utf-8'))"
