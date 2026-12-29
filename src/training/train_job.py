@@ -792,6 +792,8 @@ def main():
 
         "mlflow_run_id": str(job["mlflow_run_id"]),
 
+        "mlflow_tracking_uri": job.get("mlflow_tracking_uri"),
+
         "status": "TRAINED",
 
         "model": MODEL_NAME,
