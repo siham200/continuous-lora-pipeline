@@ -71,23 +71,33 @@ def load_registry_and_resolve_current() -> tuple[dict[str, Any], str, Path]:
     if current.get("status") != "ACCEPTED":
         raise ValueError("L'adaptateur courant du Registry n'est pas ACCEPTED.")
 
-    # L'inférence locale utilise models/accepted_adapter. Si le Registry
-    # contient encore un ancien chemin Colab, corriger uniquement ses
-    # métadonnées après avoir vérifié les poids locaux.
-    local_path = validate_adapter(ACCEPTED_ADAPTER, "CURRENT")
-    stored_path = str(current.get("adapter_path", ""))
-    if Path(stored_path).resolve() != local_path:
+    # Le Registry est la source de vérité. Conserver le chemin d'un
+    # candidat déjà promu ; utiliser models/accepted_adapter uniquement
+    # pour réparer un ancien chemin Colab absent sur cette machine.
+    stored_path = str(current.get("adapter_path", "")).strip()
+    local_path = None
+
+    if stored_path:
+        stored_candidate = Path(stored_path)
+        if not stored_candidate.is_absolute():
+            stored_candidate = ROOT / stored_candidate
+        try:
+            local_path = validate_adapter(stored_candidate, "CURRENT")
+        except (FileNotFoundError, OSError, ValueError):
+            local_path = None
+
+    if local_path is None:
+        local_path = validate_adapter(ACCEPTED_ADAPTER, "CURRENT")
         current["adapter_path"] = str(local_path)
         current["storage"] = "local"
-        registry["updated_at"] = __import__("datetime").datetime.now(
-            __import__("datetime").timezone.utc
-        ).isoformat()
+        from datetime import datetime, timezone
+        registry["updated_at"] = datetime.now(timezone.utc).isoformat()
         temporary = REGISTRY_PATH.with_suffix(".tmp")
         with temporary.open("w", encoding="utf-8") as stream:
             json.dump(registry, stream, indent=4, ensure_ascii=False)
         temporary.replace(REGISTRY_PATH)
         logger.warning(
-            "Chemin du current adapter corrigé dans le Registry vers %s",
+            "Ancien chemin CURRENT absent ; métadonnées réparées vers %s",
             local_path,
         )
 
