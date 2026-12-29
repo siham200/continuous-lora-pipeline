@@ -488,9 +488,14 @@ def check_training_result(job_id, **context):
 
     manifest = load_json(completed, {})
 
-    if manifest.get("status") != "TRAINED":
+    if manifest.get("training_status") != "TRAINED":
         raise RuntimeError(
             "Le job n'a pas terminé son entraînement correctement."
+        )
+
+    if manifest.get("quality_gate_decision") not in ("ACCEPT", "HOLD", "REJECT"):
+        raise RuntimeError(
+            "Le job ne contient pas de décision Quality Gate valide."
         )
 
     logger.info(
@@ -499,6 +504,37 @@ def check_training_result(job_id, **context):
     )
 
     return manifest
+
+
+# ============================================================
+# TASK 9 : REPORT QUALITY GATE DECISION
+# ============================================================
+
+def check_quality_gate_result(job_id, **context):
+    completed = COMPLETED_DIR / f"{job_id}.json"
+    if not completed.is_file():
+        raise FileNotFoundError("Manifeste final du job introuvable.")
+
+    manifest = load_json(completed, {})
+    decision = manifest.get("quality_gate_decision")
+    status = manifest.get("status")
+
+    if decision not in ("ACCEPT", "HOLD", "REJECT"):
+        raise RuntimeError("Décision Quality Gate absente ou invalide.")
+
+    logger.info(
+        "QUALITY GATE | job=%s | decision=%s | status=%s | deployment_authorized=%s",
+        job_id,
+        decision,
+        status,
+        manifest.get("deployment_authorized", False),
+    )
+    return {
+        "job_id": job_id,
+        "decision": decision,
+        "status": status,
+        "deployment_authorized": manifest.get("deployment_authorized", False),
+    }
 
 
 # ============================================================
@@ -582,6 +618,16 @@ with DAG(
         },
     )
 
+    check_gate = PythonOperator(
+        task_id="check_quality_gate_result",
+        python_callable=check_quality_gate_result,
+        op_kwargs={
+            "job_id": (
+                "{{ ti.xcom_pull(task_ids='create_training_job') }}"
+            )
+        },
+    )
+
     (
         detect
         >> check_new_data
@@ -591,4 +637,5 @@ with DAG(
         >> create_job
         >> wait_training
         >> check_result
+        >> check_gate
     )
