@@ -3,6 +3,7 @@
     "max_validation_regression": 0.02,
     "minimum_general_benchmark_coverage": 0.70,
     "minimum_customer_support_coverage": 0.80,
+    "require_customer_support_improvement": true,
     "require_training_loss": true,
     "require_training_completed": true,
     "require_global_steps": true,
