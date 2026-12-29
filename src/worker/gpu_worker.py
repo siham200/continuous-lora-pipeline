@@ -29,6 +29,7 @@ LOG_DIR = ROOT / "logs"
 LOG_FILE = LOG_DIR / "gpu_worker.log"
 
 TRAIN_SCRIPT = ROOT / "src" / "training" / "train_job.py"
+EVALUATION_SCRIPT = ROOT / "src" / "evaluation" / "run_candidate_evaluation.py"
 
 PYTHON_EXE = ROOT / ".venv" / "Scripts" / "python.exe"
 
@@ -296,6 +297,7 @@ def execute_training(
     updated_manifest = load_json(manifest_path)
 
     updated_manifest["status"] = "TRAINED"
+    updated_manifest["training_status"] = "TRAINED"
     updated_manifest["completed_at"] = utc_now()
     updated_manifest["training_exit_code"] = process.returncode
     updated_manifest["training_log"] = str(
@@ -305,6 +307,94 @@ def execute_training(
     save_json(manifest_path, updated_manifest)
 
     logger.info("[%s] Entraînement terminé avec succès.", job_id)
+
+
+def execute_evaluation(
+    manifest_path: Path,
+    job_id: str,
+) -> None:
+    if not EVALUATION_SCRIPT.exists():
+        raise FileNotFoundError(
+            f"Script d'évaluation introuvable : {EVALUATION_SCRIPT}"
+        )
+
+    training_report = ROOT / "reports" / "training" / f"{job_id}_training.json"
+    if not training_report.is_file():
+        raise FileNotFoundError(
+            f"Rapport d'entraînement introuvable : {training_report}"
+        )
+
+    report = load_json(training_report)
+    candidate_path = report.get("adapter_candidate")
+    if not candidate_path:
+        raise ValueError("adapter_candidate absent du rapport d'entraînement.")
+
+    evaluation_log = LOG_DIR / f"evaluation_{job_id}.log"
+    command = [
+        str(PYTHON_EXE),
+        str(EVALUATION_SCRIPT),
+        "--job-id",
+        job_id,
+        "--candidate-adapter",
+        str(candidate_path),
+        "--training-report",
+        str(training_report),
+    ]
+
+    logger.info("[%s] Démarrage de l'évaluation et du Quality Gate.", job_id)
+    logger.info("Commande : %s", subprocess.list2cmdline(command))
+
+    with evaluation_log.open("a", encoding="utf-8") as output:
+        output.write(f"\n\n===== EVALUATION {job_id} =====\n")
+        output.flush()
+        process = subprocess.run(
+            command,
+            cwd=ROOT,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            text=True,
+            check=False,
+        )
+
+    if process.returncode != 0:
+        raise RuntimeError(
+            f"Évaluation/Quality Gate échoué (code {process.returncode}). "
+            f"Consulte : {evaluation_log}"
+        )
+
+    result_path = ROOT / "reports" / "metrics" / f"{job_id}_pipeline_result.json"
+    if not result_path.is_file():
+        raise FileNotFoundError(
+            f"Résultat du Quality Gate introuvable : {result_path}"
+        )
+
+    result = load_json(result_path)
+    final_status = result.get("job_status")
+    if final_status not in ("ACCEPTED", "ON_HOLD", "REJECTED"):
+        raise ValueError(
+            f"Statut final du Quality Gate invalide : {final_status}"
+        )
+
+    updated_manifest = load_json(manifest_path)
+    updated_manifest["training_status"] = "TRAINED"
+    updated_manifest["status"] = final_status
+    updated_manifest["quality_gate_decision"] = result.get("final_decision")
+    updated_manifest["deployment_authorized"] = result.get(
+        "deployment_authorized", False
+    )
+    updated_manifest["quality_gate_report"] = result.get("quality_gate_report")
+    updated_manifest["evaluation_log"] = str(
+        evaluation_log.relative_to(ROOT)
+    )
+    updated_manifest["evaluated_at"] = utc_now()
+    save_json(manifest_path, updated_manifest)
+
+    logger.info(
+        "[%s] Quality Gate : %s | déploiement autorisé : %s",
+        job_id,
+        result.get("final_decision"),
+        result.get("deployment_authorized"),
+    )
 
 
 # ============================================================
@@ -356,6 +446,11 @@ def process_job(pending_file: Path) -> None:
         execute_training(
             running_file,
             manifest,
+            job_id,
+        )
+
+        execute_evaluation(
+            running_file,
             job_id,
         )
 
