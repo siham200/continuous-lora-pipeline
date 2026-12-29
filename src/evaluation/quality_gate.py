@@ -356,6 +356,18 @@ def check_customer_support(data, config):
     if candidate_coverage < minimum:
         problems.append("Couverture CANDIDATE insuffisante.")
 
+    # Le candidat doit améliorer le score Customer Support par rapport
+    # à CURRENT ; l'absence de régression seule ne suffit pas.
+    if (
+        config.get("require_customer_support_improvement", True)
+        and int(candidate.get("pass", candidate.get("PASS", 0)))
+        <= int(current.get("pass", current.get("PASS", 0)))
+    ):
+        problems.append(
+            "Le candidat n'améliore pas le nombre de réponses réussies "
+            "en Customer Support."
+        )
+
     candidate_hold = candidate.get(
         "HOLD", candidate.get("hold", 0)
     )
