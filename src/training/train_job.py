@@ -810,6 +810,8 @@ def main():
             train_result.training_loss
         ),
 
+        "global_steps": int(train_result.global_step),
+
         **validation_metrics,
 
         "adapter_candidate": str(adapter_dir),
