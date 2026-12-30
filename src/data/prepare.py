@@ -1,4 +1,4 @@
-
+```python
 import argparse
 import hashlib
 import json
@@ -26,6 +26,9 @@ PHONE_PATTERN = re.compile(
     r"(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)"
 )
 
+# Détection des variables non résolues : {{Variable}}
+PLACEHOLDER_PATTERN = re.compile(r"\{\{\s*[^{}]+\s*\}\}")
+
 
 def sha256_file(path):
     digest = hashlib.sha256()
@@ -41,6 +44,10 @@ def redact_pii(text):
     text = EMAIL_PATTERN.sub("[EMAIL_REDACTED]", text)
     text = PHONE_PATTERN.sub("[PHONE_REDACTED]", text)
     return text
+
+
+def contains_placeholder(text):
+    return bool(PLACEHOLDER_PATTERN.search(text))
 
 
 def clean_metadata(value):
@@ -167,7 +174,6 @@ def prepare_file(input_file):
         f"{input_file.stem}_{file_version}_report.json"
     )
 
-    # Éviter de réécrire une préparation déjà réalisée.
     if output_file.exists() and report_file.exists():
         print("[INFO] Ce fichier a déjà été préparé.")
         return json.loads(report_file.read_text(encoding="utf-8"))
@@ -178,6 +184,7 @@ def prepare_file(input_file):
     total = 0
     invalid = 0
     duplicates = 0
+    placeholders_removed = 0
 
     with input_file.open("r", encoding="utf-8-sig") as source:
         for line_number, line in enumerate(source, start=1):
@@ -199,6 +206,15 @@ def prepare_file(input_file):
 
                 if not messages:
                     invalid += 1
+                    continue
+
+                # Écarter toute conversation contenant un placeholder.
+                if any(
+                    contains_placeholder(message["content"])
+                    for message in messages
+                    if message["role"] in ("user", "assistant")
+                ):
+                    placeholders_removed += 1
                     continue
 
                 fingerprint = conversation_hash(messages)
@@ -261,6 +277,7 @@ def prepare_file(input_file):
         "valid_records": len(prepared),
         "invalid_records": invalid,
         "duplicates_removed": duplicates,
+        "placeholders_removed": placeholders_removed,
         "system_prompt": SYSTEM_PROMPT,
         "format": ["system", "user", "assistant"],
         "status": "SUCCESS"
@@ -277,6 +294,7 @@ def prepare_file(input_file):
     print("Conversations lues :", total)
     print("Conversations valides :", len(prepared))
     print("Doublons supprimés :", duplicates)
+    print("Placeholders supprimés :", placeholders_removed)
     print("Lignes invalides :", invalid)
     print("SHA256 préparé :", output_hash)
     print("Fichier préparé :", output_file)
@@ -291,3 +309,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     prepare_file(args.input)
+```
