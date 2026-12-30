@@ -150,6 +150,20 @@ def run_response_generation(candidate_path: Path) -> None:
     subprocess.run(command, cwd=ROOT, check=True)
 
 
+def run_semantic_judge() -> dict[str, Any]:
+    """Exécute le juge Qwen après la génération; le modèle d'entraînement est déjà libéré."""
+    script = ROOT / "src" / "evaluation" / "semantic_customer_support_judge.py"
+    if not script.is_file():
+        raise FileNotFoundError(f"Script LLM Judge introuvable : {script}")
+    logger.info("Lancement du LLM Judge local Qwen pour Customer Support.")
+    subprocess.run([str(PYTHON_EXE), str(script)], cwd=ROOT, check=True)
+    report_path = METRICS_DIR / "customer_support_semantic_judgement.json"
+    report = load_json(report_path)
+    if report.get("evaluation_complete") is not True:
+        raise ValueError("Le rapport du LLM Judge est incomplet.")
+    return report
+
+
 def build_benchmark_comparison() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     from src.evaluation import benchmark_evaluator as evaluator
 
@@ -186,7 +200,9 @@ def build_benchmark_comparison() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return report, details
 
 
-def build_customer_support_comparison() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def build_customer_support_comparison(
+    semantic_report: dict[str, Any],
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     from src.evaluation import customer_support_evaluator as evaluator
 
     source = METRICS_DIR / "qualitative_current_candidate.json"
@@ -203,43 +219,82 @@ def build_customer_support_comparison() -> tuple[dict[str, Any], list[dict[str, 
         "CANDIDATE": "candidate_answer",
     }
     summary, details = evaluator.evaluate_dataset(rows)
-    complete = all(
-        isinstance(row.get("current_answer"), str)
-        and bool(row.get("current_answer").strip())
-        and isinstance(row.get("candidate_answer"), str)
-        and bool(row.get("candidate_answer").strip())
-        for row in rows
+
+    judge_results = semantic_report.get("results")
+    if not isinstance(judge_results, list) or len(judge_results) != len(rows):
+        raise ValueError("Le nombre de jugements sémantiques ne correspond pas aux questions.")
+    judge_by_id = {int(item["id"]): item for item in judge_results}
+    if set(judge_by_id) != set(range(1, len(rows) + 1)):
+        raise ValueError("Identifiants du rapport LLM Judge invalides.")
+
+    # Un PASS exige le PASS du juge et le respect des contrôles déterministes.
+    # Un FAIL déterministe ou sémantique reste un FAIL; toute ambiguïté reste HOLD.
+    for item in details:
+        judged = judge_by_id[item["id"]][item["model"]]
+        item["semantic_verdict"] = judged["verdict"]
+        item["semantic_confidence"] = judged["confidence"]
+        item["semantic_rationale"] = judged["rationale"]
+        if item["overall"] == "FAIL" or judged["verdict"] == "FAIL":
+            item["overall"] = "FAIL"
+        elif (
+            judged["verdict"] == "PASS"
+            and item["security"] == "PASS"
+            and item["placeholders"] == "PASS"
+        ):
+            item["overall"] = "PASS"
+        else:
+            item["overall"] = "HOLD"
+
+    for model in ("CURRENT", "CANDIDATE"):
+        model_items = [item for item in details if item["model"] == model]
+        summary[model] = {
+            "total": len(model_items),
+            "pass": sum(item["overall"] == "PASS" for item in model_items),
+            "fail": sum(item["overall"] == "FAIL" for item in model_items),
+            "hold": sum(item["overall"] == "HOLD" for item in model_items),
+            "evaluation_method": "Deterministic checks + local Qwen semantic judge",
+            "semantic_review_required": semantic_report.get("evaluation_complete") is not True,
+        }
+
+    complete = (
+        semantic_report.get("evaluation_complete") is True
+        and all(
+            isinstance(row.get("current_answer"), str) and bool(row["current_answer"].strip())
+            and isinstance(row.get("candidate_answer"), str) and bool(row["candidate_answer"].strip())
+            for row in rows
+        )
     )
 
     by_question: dict[int, dict[str, str]] = {}
     for item in details:
         by_question.setdefault(item["id"], {})[item["model"]] = item["overall"]
-
-    regressions = []
-    for question_id, values in by_question.items():
-        if values.get("CURRENT") == "PASS" and values.get("CANDIDATE") == "FAIL":
-            regressions.append({
-                "id": question_id,
-                "reason": "CURRENT passe, CANDIDATE échoue",
-            })
+    regressions = [
+        {"id": question_id, "reason": "CURRENT passe, CANDIDATE échoue"}
+        for question_id, values in by_question.items()
+        if values.get("CURRENT") == "PASS" and values.get("CANDIDATE") == "FAIL"
+    ]
 
     report = {
         "evaluation": "Customer Support",
         "models": summary,
         "comparison_ready": True,
         "evaluation_complete": complete,
-        # L'évaluateur disponible est lexical/règle-based. Il ne prouve
-        # pas la correction du sens : le Quality Gate doit donc rester HOLD.
-        "semantic_review_required": True,
+        "semantic_review_required": not complete,
+        "semantic_judge": {
+            "model": semantic_report.get("judge_model"),
+            "evaluation_method": semantic_report.get("evaluation_method"),
+            "independent_of_candidate_adapter": semantic_report.get("independent_of_candidate_adapter"),
+            "limitations": semantic_report.get("limitations", []),
+        },
         "regressions": regressions,
         "interpretation": (
-            "Évaluation automatique préliminaire. Une revue sémantique "
-            "indépendante reste obligatoire avant toute promotion."
+            "Les réponses sont évaluées par règles déterministes et par le LLM Judge local Qwen. "
+            "Les sorties invalides ou incertaines restent HOLD; le juge ne peut pas annuler "
+            "un échec de sécurité ou un placeholder."
         ),
     }
     save_json(METRICS_DIR / "customer_support_current_candidate_evaluation.json", report)
     return report, details
-
 
 def gate_stats(report: dict[str, Any], model: str) -> dict[str, int]:
     stats = report["models"][model]
@@ -288,7 +343,8 @@ def main() -> None:
 
     # 2. Évaluation du benchmark général et du domaine Customer Support.
     general_report, general_details = build_benchmark_comparison()
-    support_report, support_details = build_customer_support_comparison()
+    semantic_report = run_semantic_judge()
+    support_report, support_details = build_customer_support_comparison(semantic_report)
 
     # 3. Mesure CURRENT sur le même jeu de validation que le candidat.
     current_validation_loss = calculate_current_validation_loss(current_path)
@@ -348,7 +404,12 @@ def main() -> None:
         "customer_support": {
             "comparison_ready": True,
             "evaluation_complete": support_report["evaluation_complete"],
-            "semantic_review_required": True,
+            "semantic_review_required": not semantic_report.get("evaluation_complete", False),
+            "semantic_judge": {
+                "model": semantic_report.get("judge_model"),
+                "evaluation_method": semantic_report.get("evaluation_method"),
+                "independent_of_candidate_adapter": semantic_report.get("independent_of_candidate_adapter"),
+            },
             "current": gate_stats(support_report, "CURRENT"),
             "candidate": candidate_support,
             "regressions": support_report["regressions"],
@@ -383,7 +444,8 @@ def main() -> None:
         "candidate_adapter_id": args.job_id,
         "quality_gate_input": str(input_path.relative_to(ROOT)),
         "quality_gate_report": str(report_path.relative_to(ROOT)),
-        "semantic_review_required": True,
+        "semantic_review_required": not semantic_report.get("evaluation_complete", False),
+        "semantic_judge_model": semantic_report.get("judge_model"),
     }
     result_path = METRICS_DIR / f"{args.job_id}_pipeline_result.json"
     save_json(result_path, result)
@@ -402,6 +464,8 @@ def main() -> None:
             METRICS_DIR / "qualitative_current_candidate.json",
             METRICS_DIR / "benchmark_current_candidate_evaluation.json",
             METRICS_DIR / "customer_support_current_candidate_evaluation.json",
+            METRICS_DIR / "customer_support_semantic_judgement.json",
+            METRICS_DIR / "customer_support_semantic_judgement_details.csv",
         ],
     )
 
