@@ -3,6 +3,7 @@ import gc
 import json
 import logging
 import random
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +33,10 @@ from transformers import (
 # ============================================================
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.training.mlflow_tracking import log_training_run
 
 MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
 
@@ -574,6 +579,11 @@ def main():
 
     job = load_json(job_path)
 
+    if not str(job.get("mlflow_run_id") or "").strip():
+        raise ValueError(
+            "mlflow_run_id absent du manifeste : le job doit être créé par Airflow avec son run MLflow."
+        )
+
     job_id = str(
         job.get("job_id")
         or job.get("id")
@@ -780,6 +790,10 @@ def main():
     report = {
         "job_id": job_id,
 
+        "mlflow_run_id": str(job["mlflow_run_id"]),
+
+        "mlflow_tracking_uri": job.get("mlflow_tracking_uri"),
+
         "status": "TRAINED",
 
         "model": MODEL_NAME,
@@ -810,6 +824,8 @@ def main():
             train_result.training_loss
         ),
 
+        "global_steps": int(train_result.global_step),
+
         **validation_metrics,
 
         "adapter_candidate": str(adapter_dir),
@@ -834,6 +850,15 @@ def main():
         report_path,
         report,
     )
+
+    mlflow_run_id = log_training_run(
+        job=job,
+        report=report,
+        adapter_dir=adapter_dir,
+        report_path=report_path,
+        manifest_path=job_path,
+    )
+    logger.info("Métriques et adapter candidat envoyés à MLflow : %s", mlflow_run_id)
 
     # Nettoyage mémoire
 

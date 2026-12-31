@@ -2,7 +2,11 @@
 import hashlib
 import json
 import logging
+import os
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import sys
@@ -48,8 +52,134 @@ INITIAL_BATCHES = [
 ]
 
 MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
+MLFLOW_EXPERIMENT_NAME = "continuous-lora-pipeline"
+MLFLOW_API_URI = os.environ.get(
+    "AIRFLOW_MLFLOW_TRACKING_URI",
+    "http://mlflow:5000",
+).rstrip("/")
+WORKER_MLFLOW_TRACKING_URI = os.environ.get(
+    "WORKER_MLFLOW_TRACKING_URI",
+    "http://localhost:5000",
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _mlflow_api_request(method, endpoint, payload=None, query=None):
+    url = MLFLOW_API_URI + endpoint
+    if query:
+        url += "?" + urllib.parse.urlencode(query)
+
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers=headers,
+        method=method,
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        body = response.read().decode("utf-8")
+        return json.loads(body) if body else {}
+
+
+def create_mlflow_run(job_id, dataset_hash, source_files):
+    """Crée ou retrouve le run MLflow associé à ce job Airflow."""
+    last_error = None
+
+    for attempt in range(6):
+        try:
+            try:
+                experiment_response = _mlflow_api_request(
+                    "GET",
+                    "/api/2.0/mlflow/experiments/get-by-name",
+                    query={"experiment_name": MLFLOW_EXPERIMENT_NAME},
+                )
+            except urllib.error.HTTPError as error:
+                if error.code != 404:
+                    raise
+                try:
+                    experiment_response = _mlflow_api_request(
+                        "POST",
+                        "/api/2.0/mlflow/experiments/create",
+                        {"name": MLFLOW_EXPERIMENT_NAME},
+                    )
+                except urllib.error.HTTPError as create_error:
+                    if create_error.code != 409:
+                        raise
+                    experiment_response = _mlflow_api_request(
+                        "GET",
+                        "/api/2.0/mlflow/experiments/get-by-name",
+                        query={"experiment_name": MLFLOW_EXPERIMENT_NAME},
+                    )
+
+            experiment = experiment_response.get("experiment", {})
+            experiment_id = str(experiment.get("experiment_id") or "")
+            if not experiment_id:
+                experiment_id = str(experiment_response.get("experiment_id") or "")
+            if not experiment_id:
+                raise RuntimeError("MLflow n'a pas retourné d'experiment_id.")
+
+            # Rend la création idempotente si Airflow relance la tâche.
+            search_response = _mlflow_api_request(
+                "POST",
+                "/api/2.0/mlflow/runs/search",
+                {
+                    "experiment_ids": [experiment_id],
+                    "filter": f"tags.job_id = '{job_id}'",
+                    "max_results": 1,
+                },
+            )
+            existing_runs = search_response.get("runs", [])
+            if existing_runs:
+                existing_id = existing_runs[0].get("info", {}).get("run_id")
+                if existing_id:
+                    logger.info("Run MLflow existant réutilisé : %s", existing_id)
+                    return existing_id
+
+            tags = [
+                {"key": "job_id", "value": str(job_id)},
+                {"key": "stage", "value": "DATA_READY"},
+                {"key": "status", "value": "WAITING_FOR_GPU"},
+                {"key": "model_name", "value": MODEL_NAME},
+                {"key": "dataset_sha256", "value": str(dataset_hash)},
+                {"key": "training_strategy", "value": "CUMULATIVE_DATASET"},
+                {"key": "source_files", "value": ", ".join(source_files)[:450]},
+            ]
+            created = _mlflow_api_request(
+                "POST",
+                "/api/2.0/mlflow/runs/create",
+                {
+                    "experiment_id": experiment_id,
+                    "start_time": int(time.time() * 1000),
+                    "run_name": f"continuous-training-{job_id}",
+                    "tags": tags,
+                },
+            )
+            run_id = created.get("run", {}).get("info", {}).get("run_id")
+            if not run_id:
+                raise RuntimeError("MLflow n'a pas retourné de run_id.")
+            logger.info("Run MLflow créé : %s", run_id)
+            return run_id
+
+        except (urllib.error.URLError, TimeoutError, RuntimeError, KeyError, ValueError) as error:
+            last_error = error
+            if attempt == 5:
+                break
+            logger.warning(
+                "MLflow indisponible ou réponse invalide (tentative %s/6) : %s",
+                attempt + 1,
+                error,
+            )
+            time.sleep(5)
+
+    raise RuntimeError(
+        f"Impossible de créer/récupérer le run MLflow pour {job_id}: {last_error}"
+    )
 
 
 # ============================================================
@@ -199,6 +329,20 @@ def has_new_batches(**context):
         task_ids="detect_new_batches"
     )
 
+    # Autorise un nouvel entraînement sur le dataset cumulatif existant
+    # lors d'un lancement manuel explicite du DAG.
+    dag_run = context.get("dag_run")
+    run_conf = (dag_run.conf or {}) if dag_run else {}
+    retrain_current_dataset = bool(
+        run_conf.get("retrain_current_dataset", False)
+    )
+
+    if retrain_current_dataset:
+        logger.info(
+            "Relance manuelle demandée : utilisation du dataset cumulatif existant."
+        )
+        return True
+
     return bool(batches)
 
 
@@ -255,6 +399,34 @@ def validate_data_quality(**context):
     )
 
     total_examples = 0
+
+    # En mode relance, aucun nouveau fichier brut n'est nécessaire :
+    # le dataset cumulatif déjà construit est validé directement.
+    dag_run = context.get("dag_run")
+    run_conf = (dag_run.conf or {}) if dag_run else {}
+    retrain_current_dataset = bool(
+        run_conf.get("retrain_current_dataset", False)
+    )
+
+    if not prepared and retrain_current_dataset:
+        if not CUMULATIVE_DATASET.is_file():
+            raise FileNotFoundError(
+                f"Dataset cumulatif introuvable : {CUMULATIVE_DATASET}"
+            )
+        existing_records = load_jsonl(CUMULATIVE_DATASET)
+        if len(existing_records) < 2:
+            raise ValueError(
+                "Dataset cumulatif insuffisant pour entraîner."
+            )
+        logger.info(
+            "Relance sur dataset existant : %s exemples.",
+            len(existing_records),
+        )
+        return {
+            "new_examples": len(existing_records),
+            "validated_batches": 0,
+            "reused_cumulative_dataset": True,
+        }
 
     for batch in prepared:
 
@@ -410,23 +582,49 @@ def create_training_job(**context):
 
     dataset_hash = result["dataset_sha256"]
 
-    job_id = "job-" + dataset_hash[:16]
+    # Identifiant déterministe par exécution Airflow :
+    # un nouveau DAG run peut réentraîner le même dataset sans réutiliser
+    # le manifeste, le dossier candidat ou le run MLflow d'un job précédent.
+    dag_run = context.get("dag_run")
+    airflow_run_id = str(
+        getattr(dag_run, "run_id", None)
+        or context.get("run_id")
+        or context["ts"]
+    )
+    run_suffix = hashlib.sha256(
+        airflow_run_id.encode("utf-8")
+    ).hexdigest()[:12]
+    job_id = "job-" + dataset_hash[:8] + "-" + run_suffix
 
-    # Éviter de créer deux fois le même job.
+    # Les retries de la même tâche conservent le même identifiant.
     possible_locations = [
         PENDING_DIR,
+        JOBS_DIR / "running",
         COMPLETED_DIR,
         FAILED_DIR,
-        JOBS_DIR / "running",
     ]
 
     for directory in possible_locations:
-
-        if (directory / f"{job_id}.json").exists():
+        existing_manifest = directory / f"{job_id}.json"
+        if existing_manifest.exists():
+            if directory.name != "failed":
+                logger.info(
+                    "Job de cette exécution Airflow déjà créé : %s",
+                    job_id,
+                )
+                return job_id
             raise ValueError(
-                f"Job déjà existant : {job_id}. "
-                "Aucun entraînement en double ne sera lancé."
+                f"Le job {job_id} a déjà échoué. "
+                "Lance un nouveau DAG run pour créer un nouvel identifiant."
             )
+
+    prepared_batches = context["ti"].xcom_pull(
+        task_ids="prepare_and_clean_data"
+    ) or []
+    source_files = [
+        str(batch.get("name") or Path(batch.get("source", "")).name)
+        for batch in prepared_batches
+    ]
 
     manifest = {
         "job_id": job_id,
@@ -439,7 +637,16 @@ def create_training_job(**context):
             timezone.utc
         ).isoformat(),
         "training_strategy": "CUMULATIVE_FROM_ACCEPTED_ADAPTER",
+        "source_files": source_files,
+        "mlflow_tracking_uri": WORKER_MLFLOW_TRACKING_URI,
+        "mlflow_experiment_name": MLFLOW_EXPERIMENT_NAME,
     }
+
+    manifest["mlflow_run_id"] = create_mlflow_run(
+        job_id=job_id,
+        dataset_hash=dataset_hash,
+        source_files=source_files,
+    )
 
     save_json(
         PENDING_DIR / f"{job_id}.json",
@@ -488,9 +695,14 @@ def check_training_result(job_id, **context):
 
     manifest = load_json(completed, {})
 
-    if manifest.get("status") != "TRAINED":
+    if manifest.get("training_status") != "TRAINED":
         raise RuntimeError(
             "Le job n'a pas terminé son entraînement correctement."
+        )
+
+    if manifest.get("quality_gate_decision") not in ("ACCEPT", "HOLD", "REJECT"):
+        raise RuntimeError(
+            "Le job ne contient pas de décision Quality Gate valide."
         )
 
     logger.info(
@@ -499,6 +711,37 @@ def check_training_result(job_id, **context):
     )
 
     return manifest
+
+
+# ============================================================
+# TASK 9 : REPORT QUALITY GATE DECISION
+# ============================================================
+
+def check_quality_gate_result(job_id, **context):
+    completed = COMPLETED_DIR / f"{job_id}.json"
+    if not completed.is_file():
+        raise FileNotFoundError("Manifeste final du job introuvable.")
+
+    manifest = load_json(completed, {})
+    decision = manifest.get("quality_gate_decision")
+    status = manifest.get("status")
+
+    if decision not in ("ACCEPT", "HOLD", "REJECT"):
+        raise RuntimeError("Décision Quality Gate absente ou invalide.")
+
+    logger.info(
+        "QUALITY GATE | job=%s | decision=%s | status=%s | deployment_authorized=%s",
+        job_id,
+        decision,
+        status,
+        manifest.get("deployment_authorized", False),
+    )
+    return {
+        "job_id": job_id,
+        "decision": decision,
+        "status": status,
+        "deployment_authorized": manifest.get("deployment_authorized", False),
+    }
 
 
 # ============================================================
@@ -582,6 +825,16 @@ with DAG(
         },
     )
 
+    check_gate = PythonOperator(
+        task_id="check_quality_gate_result",
+        python_callable=check_quality_gate_result,
+        op_kwargs={
+            "job_id": (
+                "{{ ti.xcom_pull(task_ids='create_training_job') }}"
+            )
+        },
+    )
+
     (
         detect
         >> check_new_data
@@ -591,4 +844,5 @@ with DAG(
         >> create_job
         >> wait_training
         >> check_result
+        >> check_gate
     )

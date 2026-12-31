@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,6 +20,9 @@ DEFAULT_INPUTS = [
     PROCESSED_DIR / "train_batch2.jsonl",
 ]
 
+# Détection des placeholders non résolus : {{Variable}}
+PLACEHOLDER_PATTERN = re.compile(r"\{\{\s*[^{}]+\s*\}\}")
+
 
 def calculate_sha256(path):
     """Calcule le SHA256 d'un fichier."""
@@ -29,6 +33,19 @@ def calculate_sha256(path):
             digest.update(chunk)
 
     return digest.hexdigest()
+
+
+def contains_placeholder(record):
+    """Détecte les placeholders dans les messages utilisateur et assistant."""
+
+    for message in record.get("messages", []):
+        if message.get("role") in ("user", "assistant"):
+            content = message.get("content", "")
+
+            if isinstance(content, str) and PLACEHOLDER_PATTERN.search(content):
+                return True
+
+    return False
 
 
 def conversation_hash(record):
@@ -90,7 +107,7 @@ def validate_record(record, file_name, line_number):
 
 
 def build_cumulative_dataset(input_files):
-    """Fusionne les batches et supprime les doublons globaux."""
+    """Fusionne les batches, supprime les doublons et les placeholders."""
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -99,6 +116,7 @@ def build_cumulative_dataset(input_files):
 
     total_records = 0
     duplicates_removed = 0
+    placeholders_removed = 0
     sources = []
 
     for input_file in input_files:
@@ -115,13 +133,14 @@ def build_cumulative_dataset(input_files):
                 f"Fichier introuvable : {input_file}"
             )
 
-        if input_file.resolve() == OUTPUT_FILE.resolve():
+        if input_file == OUTPUT_FILE.resolve():
             raise ValueError(
                 "Le fichier cumulatif ne peut pas être une source."
             )
 
         file_count = 0
         file_duplicates = 0
+        file_placeholders = 0
 
         with input_file.open(
             "r",
@@ -150,6 +169,12 @@ def build_cumulative_dataset(input_files):
                         f"ligne {line_number}: {error}"
                     ) from error
 
+                # Écarter les conversations contenant des placeholders.
+                if contains_placeholder(record):
+                    placeholders_removed += 1
+                    file_placeholders += 1
+                    continue
+
                 fingerprint = conversation_hash(record)
 
                 if fingerprint in seen_hashes:
@@ -169,12 +194,14 @@ def build_cumulative_dataset(input_files):
             else str(input_file),
             "records_kept": file_count,
             "duplicates_removed": file_duplicates,
+            "placeholders_removed": file_placeholders,
             "sha256": calculate_sha256(input_file)
         })
 
         print(f"\nSource : {input_file.name}")
         print(f"Exemples conservés : {file_count}")
         print(f"Doublons supprimés : {file_duplicates}")
+        print(f"Placeholders supprimés : {file_placeholders}")
 
     if not cumulative_records:
         raise ValueError(
@@ -207,6 +234,7 @@ def build_cumulative_dataset(input_files):
         ).isoformat(),
         "sources": sources,
         "total_records_read": total_records,
+        "placeholders_removed": placeholders_removed,
         "duplicates_removed": duplicates_removed,
         "final_records": len(cumulative_records),
         "output_file": OUTPUT_FILE.relative_to(
@@ -228,6 +256,7 @@ def build_cumulative_dataset(input_files):
     print("\n========== DATASET CUMULATIF ==========")
     print("Fichiers sources :", len(input_files))
     print("Exemples lus :", total_records)
+    print("Placeholders supprimés :", placeholders_removed)
     print("Doublons supprimés :", duplicates_removed)
     print("Exemples finaux :", len(cumulative_records))
     print("SHA256 :", output_hash)
