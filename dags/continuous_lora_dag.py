@@ -329,6 +329,20 @@ def has_new_batches(**context):
         task_ids="detect_new_batches"
     )
 
+    # Autorise un nouvel entraînement sur le dataset cumulatif existant
+    # lors d'un lancement manuel explicite du DAG.
+    dag_run = context.get("dag_run")
+    run_conf = (dag_run.conf or {}) if dag_run else {}
+    retrain_current_dataset = bool(
+        run_conf.get("retrain_current_dataset", False)
+    )
+
+    if retrain_current_dataset:
+        logger.info(
+            "Relance manuelle demandée : utilisation du dataset cumulatif existant."
+        )
+        return True
+
     return bool(batches)
 
 
@@ -385,6 +399,34 @@ def validate_data_quality(**context):
     )
 
     total_examples = 0
+
+    # En mode relance, aucun nouveau fichier brut n'est nécessaire :
+    # le dataset cumulatif déjà construit est validé directement.
+    dag_run = context.get("dag_run")
+    run_conf = (dag_run.conf or {}) if dag_run else {}
+    retrain_current_dataset = bool(
+        run_conf.get("retrain_current_dataset", False)
+    )
+
+    if not prepared and retrain_current_dataset:
+        if not CUMULATIVE_DATASET.is_file():
+            raise FileNotFoundError(
+                f"Dataset cumulatif introuvable : {CUMULATIVE_DATASET}"
+            )
+        existing_records = load_jsonl(CUMULATIVE_DATASET)
+        if len(existing_records) < 2:
+            raise ValueError(
+                "Dataset cumulatif insuffisant pour entraîner."
+            )
+        logger.info(
+            "Relance sur dataset existant : %s exemples.",
+            len(existing_records),
+        )
+        return {
+            "new_examples": len(existing_records),
+            "validated_batches": 0,
+            "reused_cumulative_dataset": True,
+        }
 
     for batch in prepared:
 
@@ -540,22 +582,40 @@ def create_training_job(**context):
 
     dataset_hash = result["dataset_sha256"]
 
-    job_id = "job-" + dataset_hash[:16]
+    # Identifiant déterministe par exécution Airflow :
+    # un nouveau DAG run peut réentraîner le même dataset sans réutiliser
+    # le manifeste, le dossier candidat ou le run MLflow d'un job précédent.
+    dag_run = context.get("dag_run")
+    airflow_run_id = str(
+        getattr(dag_run, "run_id", None)
+        or context.get("run_id")
+        or context["ts"]
+    )
+    run_suffix = hashlib.sha256(
+        airflow_run_id.encode("utf-8")
+    ).hexdigest()[:12]
+    job_id = "job-" + dataset_hash[:8] + "-" + run_suffix
 
-    # Éviter de créer deux fois le même job.
+    # Les retries de la même tâche conservent le même identifiant.
     possible_locations = [
         PENDING_DIR,
+        JOBS_DIR / "running",
         COMPLETED_DIR,
         FAILED_DIR,
-        JOBS_DIR / "running",
     ]
 
     for directory in possible_locations:
-
-        if (directory / f"{job_id}.json").exists():
+        existing_manifest = directory / f"{job_id}.json"
+        if existing_manifest.exists():
+            if directory.name != "failed":
+                logger.info(
+                    "Job de cette exécution Airflow déjà créé : %s",
+                    job_id,
+                )
+                return job_id
             raise ValueError(
-                f"Job déjà existant : {job_id}. "
-                "Aucun entraînement en double ne sera lancé."
+                f"Le job {job_id} a déjà échoué. "
+                "Lance un nouveau DAG run pour créer un nouvel identifiant."
             )
 
     prepared_batches = context["ti"].xcom_pull(
