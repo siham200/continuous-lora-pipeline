@@ -1,4 +1,3 @@
-```python
 import argparse
 import hashlib
 import json
@@ -309,4 +308,3 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     prepare_file(args.input)
-```
