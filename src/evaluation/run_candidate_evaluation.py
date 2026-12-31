@@ -338,6 +338,39 @@ def main() -> None:
     if candidate_path == current_path:
         raise ValueError("Le candidat ne peut pas être le même dossier que CURRENT.")
 
+    # Reprise sûre : si le processus s'est interrompu après l'inscription
+    # mais avant la fin du Quality Gate, réutiliser uniquement un candidat
+    # PENDING/ON_HOLD dont le chemin et le run MLflow correspondent.
+    # Un candidat REJECTED/ACCEPTED n'est jamais réinscrit ni réévalué
+    # sous le même job_id ; il faut un nouveau job d'entraînement.
+    existing_candidate = registry.get("adapters", {}).get(args.job_id)
+    if existing_candidate is not None:
+        existing_path = Path(str(existing_candidate.get("adapter_path", "")))
+        if not existing_path.is_absolute():
+            existing_path = ROOT / existing_path
+        if existing_path.resolve() != candidate_path:
+            raise ValueError(
+                f"Le job {args.job_id} existe déjà avec un autre chemin d'adaptateur. "
+                "Aucune modification du Registry n'a été effectuée."
+            )
+        if str(existing_candidate.get("mlflow_run_id") or "").strip() != mlflow_run_id:
+            raise ValueError(
+                f"Le job {args.job_id} existe déjà avec un autre mlflow_run_id. "
+                "Aucune modification du Registry n'a été effectuée."
+            )
+        if existing_candidate.get("status") not in {"PENDING", "ON_HOLD"}:
+            raise ValueError(
+                f"Le candidat {args.job_id} a déjà le statut "
+                f"{existing_candidate.get('status')}. "
+                "Son historique est conservé ; crée un nouveau job d'entraînement."
+            )
+        logger.warning(
+            "Reprise de l'évaluation du candidat existant %s (statut %s) ; "
+            "aucune seconde inscription ne sera créée.",
+            args.job_id,
+            existing_candidate.get("status"),
+        )
+
     # 1. Réponses générées sur les mêmes questions pour les trois modèles.
     run_response_generation(candidate_path)
 
@@ -351,20 +384,23 @@ def main() -> None:
     candidate_validation_loss = float(training_report["validation_loss"])
 
     # 4. Enregistrement du candidat avant le Quality Gate.
+    # Un candidat déjà PENDING/ON_HOLD a été validé plus haut et est repris
+    # tel quel ; seuls les nouveaux job_id sont inscrits.
     from src.registry import adapter_registry as registry_module
-    if args.job_id in registry["adapters"]:
-        raise ValueError(
-            f"Le candidat {args.job_id} existe déjà dans le Registry. "
-            "Aucune réinscription automatique ne sera effectuée."
+    if existing_candidate is None:
+        registry_module.register_candidate(
+            adapter_id=args.job_id,
+            version="continuous-" + args.job_id,
+            adapter_path=str(candidate_path),
+            storage="local",
+            mlflow_run_id=mlflow_run_id,
         )
-
-    registry_module.register_candidate(
-        adapter_id=args.job_id,
-        version="continuous-" + args.job_id,
-        adapter_path=str(candidate_path),
-        storage="local",
-        mlflow_run_id=mlflow_run_id,
-    )
+    else:
+        logger.info(
+            "Candidat %s déjà présent dans le Registry : inscription ignorée, "
+            "Quality Gate exécuté normalement.",
+            args.job_id,
+        )
 
     candidate_training = {
         "completed": True,
